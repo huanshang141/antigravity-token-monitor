@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build solution (Release)
+        run: dotnet build AntigravityTokenMonitor.sln -c Release --no-incremental
+
+      - name: Run automated tests
+        run: dotnet run --project tests/AntigravityTokenMonitor.Tests/AntigravityTokenMonitor.Tests.csproj -c Release

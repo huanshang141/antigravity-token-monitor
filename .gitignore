@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+dist/
+publish/
+*.user
+*.suo
+*.log
+Thumbs.db
+.DS_Store

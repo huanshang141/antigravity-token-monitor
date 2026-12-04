@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run automated tests
+        run: dotnet run --project tests/AntigravityTokenMonitor.Tests/AntigravityTokenMonitor.Tests.csproj -c Release
+
+      - name: Publish Standalone & Portable builds
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = $env:GITHUB_REF_NAME
+          }
+          $ver = $tag.TrimStart('v')
+          if ($ver -notmatch '^\d+\.\d+\.\d+') {
+            $ver = '1.0.0'
+          }
+
+          New-Item -ItemType Directory -Force -Path dist/standalone, dist/portable | Out-Null
+
+          dotnet publish src/AntigravityTokenMonitor/AntigravityTokenMonitor.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:Version=$ver `
+            -o dist/standalone
+
+          dotnet publish src/AntigravityTokenMonitor/AntigravityTokenMonitor.csproj `
+            -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:DebugType=none `
+            -p:Version=$ver `
+            -o dist/portable
+
+          $standaloneZip = "dist/AntigravityTokenMonitor-$tag-win-x64-standalone.zip"
+          $portableZip = "dist/AntigravityTokenMonitor-$tag-win-x64-portable.zip"
+
+          Compress-Archive -Path "dist/standalone/*" -DestinationPath $standaloneZip -Force
+          Compress-Archive -Path "dist/portable/*" -DestinationPath $portableZip -Force
+
+          $hashes = @()
+          foreach ($f in @($standaloneZip, $portableZip)) {
+            $h = Get-FileHash -Path $f -Algorithm SHA256
+            $hashes += "$($h.Hash.ToLowerInvariant())  $(Split-Path $f -Leaf)"
+          }
+          $hashes | Out-File -FilePath dist/SHA256SUMS.txt -Encoding ascii
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = $env:GITHUB_REF_NAME
+          }
+          gh release create "$tag" dist/*.zip dist/SHA256SUMS.txt `
+            --title "Antigravity Token Monitor $tag" `
+            --generate-notes

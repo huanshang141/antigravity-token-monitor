@@ -1,0 +1,90 @@
+<Window x:Class="AntigravityTokenMonitor.Views.FloatingPillWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Antigravity Token 悬浮球"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight">
+    <Grid x:Name="OuterClipGrid"
+          ClipToBounds="True"
+          Background="Transparent"
+          UseLayoutRounding="True"
+          SnapsToDevicePixels="True"
+          MouseEnter="OuterClipGrid_MouseEnter"
+          MouseLeave="OuterClipGrid_MouseLeave"
+          MouseLeftButtonDown="OuterClipGrid_MouseLeftButtonDown"
+          MouseMove="OuterClipGrid_MouseMove"
+          MouseLeftButtonUp="OuterClipGrid_MouseLeftButtonUp"
+          MouseRightButtonUp="OuterClipGrid_MouseRightButtonUp">
+        <Border x:Name="PillBorder"
+                Height="32"
+                MinWidth="106"
+                Margin="4"
+                CornerRadius="16"
+                Background="{DynamicResource PillBgBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                Padding="10,0"
+                Cursor="Hand">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="SlideTransform" X="0" Y="0" />
+            </Border.RenderTransform>
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" BlurRadius="12" ShadowDepth="2" Opacity="0.34" />
+            </Border.Effect>
+
+            <Grid x:Name="ContentGrid" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel x:Name="PrimaryGroup" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="StatusHalo"
+                            Width="16"
+                            Height="16"
+                            CornerRadius="8"
+                            Background="#2434B88A"
+                            Margin="0,0,6,0"
+                            VerticalAlignment="Center">
+                        <Path x:Name="StatusSpark"
+                              Data="M7.5,1 L2.5,8 L6.5,8 L5.5,13 L11.5,6 L7.5,6 Z"
+                              Fill="{DynamicResource CacheBrush}"
+                              Width="9"
+                              Height="9"
+                              Stretch="Uniform"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock x:Name="TotalTokensText"
+                               Text="--"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontFamily="Consolas, Segoe UI"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel x:Name="SecondaryGroup" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="SecondaryDivider"
+                            Width="1"
+                            Height="12"
+                            Background="{DynamicResource DividerBrush}"
+                            Margin="7,0"
+                            VerticalAlignment="Center" />
+                    <TextBlock x:Name="HitRateText"
+                               Text="--"
+                               Foreground="{DynamicResource CacheBrush}"
+                               FontFamily="Consolas, Segoe UI"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
