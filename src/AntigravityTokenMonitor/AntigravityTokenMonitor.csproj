@@ -10,7 +10,7 @@
     <AssemblyName>AntigravityTokenMonitor</AssemblyName>
     <RootNamespace>AntigravityTokenMonitor</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>huanshang141</Authors>
     <Product>Antigravity Token Monitor</Product>
     <Description>Lightweight native Windows WPF floating monitor for Antigravity token consumption and prompt cache hit rate.</Description>

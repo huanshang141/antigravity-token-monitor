@@ -18,7 +18,9 @@ public partial class TrayMenuWindow : Window
 
     public event Action? OpenDetailRequested;
     public event Action? RefreshRequested;
-    public event Action? ConfigurePathRequested;
+    public event Action? ConfigureSourcesRequested;
+    public event Action? ConfigurePricingRequested;
+    public event Action<SourceCalculationMode>? SourceModeSelected;
     public event Action<ThemeId>? ThemeSelected;
     public event Action<bool>? AutoHideToggled;
     public event Action<bool>? TopmostToggled;
@@ -70,9 +72,22 @@ public partial class TrayMenuWindow : Window
         UpdateThemeChip(ThemeBtn2, ThemeId.MidnightNord, settings.Theme, theme);
         UpdateThemeChip(ThemeBtn3, ThemeId.WarmEspresso, settings.Theme, theme);
 
+        UpdateSourceModeChip(SourceBtnCombined, SourceCalculationMode.Combined, settings.SourceMode, theme);
+        UpdateSourceModeChip(SourceBtnSplit, SourceCalculationMode.SplitBySource, settings.SourceMode, theme);
+        UpdateSourceModeChip(SourceBtnWin, SourceCalculationMode.WindowsOnly, settings.SourceMode, theme);
+        UpdateSourceModeChip(SourceBtnWsl, SourceCalculationMode.WslOnly, settings.SourceMode, theme);
+
         UpdateToggleSwitch(AutoHideTrack, AutoHideThumb, settings.AutoHideEnabled, theme);
         UpdateToggleSwitch(TopmostTrack, TopmostThumb, settings.Topmost, theme);
         UpdateToggleSwitch(AutoStartTrack, AutoStartThumb, settings.AutoStartEnabled, theme);
+    }
+
+    private static void UpdateSourceModeChip(WpfButton btn, SourceCalculationMode chipMode, SourceCalculationMode activeMode, ThemeDefinition theme)
+    {
+        bool active = chipMode == activeMode;
+        btn.Background = active ? ThemeService.Freeze(theme.AccentSubtle) : ThemeService.Freeze(theme.BgSurface);
+        btn.BorderBrush = active ? ThemeService.Freeze(theme.Accent) : ThemeService.Freeze(theme.Border);
+        btn.Foreground = active ? ThemeService.Freeze(theme.TextPrimary) : ThemeService.Freeze(theme.TextSecondary);
     }
 
     private static void UpdateThemeChip(WpfButton btn, ThemeId chipId, ThemeId activeId, ThemeDefinition theme)
@@ -147,10 +162,22 @@ public partial class TrayMenuWindow : Window
         RefreshRequested?.Invoke();
     }
 
-    private void ConfigurePath_Click(object sender, RoutedEventArgs e)
+    private void ConfigureSources_Click(object sender, RoutedEventArgs e)
     {
         Hide();
-        ConfigurePathRequested?.Invoke();
+        ConfigureSourcesRequested?.Invoke();
+    }
+
+    private void ConfigurePricing_Click(object sender, RoutedEventArgs e)
+    {
+        Hide();
+        ConfigurePricingRequested?.Invoke();
+    }
+
+    private void SourceModeChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is WpfButton btn && btn.Tag is string tag && Enum.TryParse<SourceCalculationMode>(tag, out var mode))
+            SourceModeSelected?.Invoke(mode);
     }
 
     private void ThemeChip_Click(object sender, RoutedEventArgs e)

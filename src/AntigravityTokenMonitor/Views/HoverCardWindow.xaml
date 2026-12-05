@@ -12,7 +12,7 @@
         SizeToContent="WidthAndHeight">
     <Grid Margin="10" UseLayoutRounding="True" SnapsToDevicePixels="True">
         <Border x:Name="CardRoot"
-                Width="326"
+                Width="348"
                 CornerRadius="8"
                 Background="{DynamicResource CardBgBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
@@ -42,20 +42,36 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <Border Grid.Column="1"
-                            Background="{DynamicResource BgElevatedBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="7,2">
-                        <TextBlock x:Name="HitRateText"
-                                   Text="命中率 80.7%"
-                                   Foreground="{DynamicResource CacheBrush}"
-                                   FontFamily="Consolas, Segoe UI"
-                                   FontSize="11.5"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                    </Border>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="CostBadge"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="7,2"
+                                Margin="0,0,6,0">
+                            <TextBlock x:Name="CostBadgeText"
+                                       Text="≈ ¥0.00"
+                                       Foreground="{DynamicResource AccentBrush}"
+                                       FontFamily="Consolas, Segoe UI"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <Border Background="{DynamicResource BgElevatedBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="7,2">
+                            <TextBlock x:Name="HitRateText"
+                                       Text="命中率 80.7%"
+                                       Foreground="{DynamicResource CacheBrush}"
+                                       FontFamily="Consolas, Segoe UI"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
                 <!-- Balanced 5px Stacked Composition Bar -->
@@ -132,6 +148,21 @@
                 </Grid>
 
                 <Border Height="1" Background="{DynamicResource DividerBrush}" />
+
+                <!-- Per-Source Strip (visible when multiple sources are active) -->
+                <Border x:Name="SourceSummaryStrip"
+                        Visibility="Collapsed"
+                        Background="{DynamicResource BgElevatedBrush}"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="14,6">
+                    <TextBlock x:Name="SourceSummaryText"
+                               Text=""
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontFamily="Consolas, Segoe UI"
+                               FontSize="10.5"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
 
                 <!-- Empty / Missing Path Hint -->
                 <TextBlock x:Name="EmptyStateText"

@@ -27,7 +27,11 @@ internal static class Program
             ("5. Rolling Time Window Filtering", TestRollingTimeWindowFiltering),
             ("6. Cross-Device Path Resolution & Settings Persistence", TestPathResolutionAndSettings),
             ("7. Live Local Brain Smoke Test & Latency Benchmark", TestLiveLocalBrain),
-            ("8. Theme Palettes & Persistence", TestThemePalettesAndPersistence)
+            ("8. Theme Palettes & Persistence", TestThemePalettesAndPersistence),
+            ("9. Multi-Source Aggregation Modes", TestMultiSourceAggregationModes),
+            ("10. .gemini Auto-Resolution", TestGeminiAutoResolution),
+            ("11. Gemini 4 Pricing, Prefix Matching & File Persistence", TestGemini4PricingAndPersistence),
+            ("12. Live WSL Discovery & Direct Read Smoke Test", TestLiveWslDiscoveryAndRead)
         };
 
         int passed = 0;
@@ -317,5 +321,161 @@ internal static class Program
         {
             if (File.Exists(tempSettings)) File.Delete(tempSettings);
         }
+    }
+
+    private static void TestMultiSourceAggregationModes()
+    {
+        string winDir = CreateTempDir();
+        string wslDir = CreateTempDir();
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            WriteTranscript(winDir, "win-1",
+                MakeLine(1, "PLANNER_RESPONSE", now.AddMinutes(-10), "gemini-4-neon-high", 1_000_000, 0, 100_000) + "\n");
+            WriteTranscript(wslDir, "wsl-1",
+                MakeLine(1, "PLANNER_RESPONSE", now.AddMinutes(-8), "gemini-4-neon-high", 500_000, 1_000_000, 50_000) + "\n" +
+                MakeLine(2, "PLANNER_RESPONSE", now.AddMinutes(-5), "gemini-4-hydrogen-medium", 200_000, 0, 100_000) + "\n");
+
+            var sources = new List<TokenSourceDescriptor>
+            {
+                new("windows", "Windows 本机", DataSourceKind.Windows, winDir, true),
+                new("wsl:Ubuntu-24.04:singer", "WSL · Ubuntu-24.04", DataSourceKind.Wsl, wslDir, true)
+            };
+
+            var svc = new TokenLogIndexService(sources);
+            svc.RefreshIncremental();
+            var pricing = PricingConfig.CreateDefault();
+
+            var combined = svc.GetSummary(TimeRange.FiveHours, SourceCalculationMode.Combined, pricing, nowOverride: now);
+            Assert(combined.TotalCalls == 3, $"Combined expected 3 calls, got {combined.TotalCalls}");
+            Assert(combined.Models.Count == 2, $"Combined expected 2 merged models, got {combined.Models.Count}");
+            Assert(combined.Sources.Count == 2, $"Expected 2 source summaries, got {combined.Sources.Count}");
+
+            var split = svc.GetSummary(TimeRange.FiveHours, SourceCalculationMode.SplitBySource, pricing, nowOverride: now);
+            Assert(split.TotalCalls == 3, $"Split expected 3 calls, got {split.TotalCalls}");
+            Assert(split.Models.Count == 3, $"Split expected 3 source+model rows, got {split.Models.Count}");
+            Assert(split.EstimatedCostUsd == combined.EstimatedCostUsd, "Split total USD must equal Combined total USD");
+            Assert(split.Models.All(m => m.SourceKind.HasValue && !string.IsNullOrEmpty(m.SourceName)), "Split rows must carry source metadata");
+
+            var winOnly = svc.GetSummary(TimeRange.FiveHours, SourceCalculationMode.WindowsOnly, pricing, nowOverride: now);
+            Assert(winOnly.TotalCalls == 1 && winOnly.InputTokens == 1_000_000, "WindowsOnly filter mismatch");
+            Assert(winOnly.Sources.Count == 1 && winOnly.Sources[0].Kind == DataSourceKind.Windows, "WindowsOnly sources mismatch");
+
+            var wslOnly = svc.GetSummary(TimeRange.FiveHours, SourceCalculationMode.WslOnly, pricing, nowOverride: now);
+            Assert(wslOnly.TotalCalls == 2 && wslOnly.InputTokens == 700_000, "WslOnly filter mismatch");
+            Assert(wslOnly.Sources.Count == 1 && wslOnly.Sources[0].Kind == DataSourceKind.Wsl, "WslOnly sources mismatch");
+        }
+        finally
+        {
+            Directory.Delete(winDir, recursive: true);
+            Directory.Delete(wslDir, recursive: true);
+        }
+    }
+
+    private static void TestGeminiAutoResolution()
+    {
+        string root = CreateTempDir();
+        try
+        {
+            string geminiDir = Path.Combine(root, ".gemini");
+            string agyDir = Path.Combine(geminiDir, "antigravity");
+            string brainDir = Path.Combine(agyDir, "brain");
+            Directory.CreateDirectory(brainDir);
+
+            Assert(string.Equals(SettingsService.ResolveEffectiveDataPath(geminiDir), brainDir, StringComparison.OrdinalIgnoreCase),
+                "ResolveEffectiveDataPath(.gemini) should resolve to .gemini/antigravity/brain");
+            Assert(string.Equals(SettingsService.ResolveEffectiveDataPath(agyDir), brainDir, StringComparison.OrdinalIgnoreCase),
+                "ResolveEffectiveDataPath(.gemini/antigravity) should resolve to .gemini/antigravity/brain");
+            Assert(string.Equals(SettingsService.ResolveEffectiveDataPath(brainDir), brainDir, StringComparison.OrdinalIgnoreCase),
+                "ResolveEffectiveDataPath(brain) should remain brain");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void TestGemini4PricingAndPersistence()
+    {
+        var cfg = PricingConfig.CreateDefault();
+
+        // gemini-4-hydrogen-tiered-high -> $1.50 in, $0.075 cache, $7.50 out
+        var hCost = PricingService.CalculateCost("gemini-4-hydrogen-tiered-high", 1_000_000, 2_000_000, 1_000_000, cfg);
+        decimal expectedHUsd = 1.50m + 0.15m + 7.50m; // 9.15m
+        Assert(!hCost.UsedFallback, "Hydrogen should match official rule");
+        Assert(hCost.TotalUsd == expectedHUsd, $"Hydrogen USD expected {expectedHUsd}, got {hCost.TotalUsd}");
+        Assert(hCost.TotalCny == expectedHUsd * 6.70m, $"Hydrogen CNY mismatch: {hCost.TotalCny}");
+        decimal expectedHSavings = 2.0m * (1.50m - 0.075m); // 2.85m
+        Assert(hCost.CacheSavingsUsd == expectedHSavings, $"Hydrogen savings mismatch: {hCost.CacheSavingsUsd}");
+
+        // gemini-4-neon-high -> $3.00 in, $0.15 cache, $15.00 out
+        var nCost = PricingService.CalculateCost("gemini-4-neon-high", 1_000_000, 1_000_000, 1_000_000, cfg);
+        Assert(!nCost.UsedFallback && nCost.TotalUsd == 18.15m, $"Neon USD expected 18.15, got {nCost.TotalUsd}");
+
+        // gemini-4-carbon-xhigh -> $4.00 in, $0.20 cache, $20.00 out
+        var cCost = PricingService.CalculateCost("gemini-4-carbon-xhigh", 1_000_000, 0, 1_000_000, cfg);
+        Assert(!cCost.UsedFallback && cCost.TotalUsd == 24.00m, $"Carbon USD expected 24.00, got {cCost.TotalUsd}");
+
+        // Unknown model falls back to default
+        var uCost = PricingService.CalculateCost("some-unknown-model", 1_000_000, 0, 0, cfg);
+        Assert(uCost.UsedFallback && uCost.TotalUsd == cfg.DefaultInputPricePerMillionUsd, "Fallback pricing mismatch");
+
+        // Longest prefix override
+        cfg.Models.Add(new ModelPriceRule
+        {
+            ModelPattern = "gemini-4-hydrogen-tiered-high",
+            DisplayName = "Custom Tiered High",
+            InputPricePerMillionUsd = 2.00m,
+            CacheReadPricePerMillionUsd = 0.10m,
+            OutputPricePerMillionUsd = 10.00m
+        });
+        var overrideCost = PricingService.CalculateCost("gemini-4-hydrogen-tiered-high", 1_000_000, 0, 0, cfg);
+        Assert(overrideCost.TotalUsd == 2.00m && overrideCost.MatchedRuleName == "Custom Tiered High", "Longest prefix rule priority failed");
+
+        // File creation, save, and ReloadIfChanged
+        string tempPricing = Path.Combine(Path.GetTempPath(), "ag_pricing_" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var ps = new PricingService(tempPricing);
+            var initial = ps.Load();
+            Assert(File.Exists(tempPricing), "pricing.json should be auto-created on first Load()");
+            Assert(initial.UsdToCnyRate == 6.70m, "Default rate should be 6.70");
+
+            initial.UsdToCnyRate = 7.15m;
+            ps.Save(initial);
+
+            var ps2 = new PricingService(tempPricing);
+            var loaded = ps2.Load();
+            Assert(loaded.UsdToCnyRate == 7.15m, $"Expected persisted rate 7.15, got {loaded.UsdToCnyRate}");
+        }
+        finally
+        {
+            if (File.Exists(tempPricing)) File.Delete(tempPricing);
+        }
+    }
+
+    private static void TestLiveWslDiscoveryAndRead()
+    {
+        var wslSources = WslDiscoveryService.DiscoverWslSources();
+        if (wslSources.Count == 0)
+        {
+            Console.WriteLine("  [SKIP] No WSL .gemini brain directory found on this machine.");
+            return;
+        }
+
+        var descriptors = wslSources.Select(s => new TokenSourceDescriptor(
+            s.Id,
+            s.Name,
+            s.Kind,
+            SettingsService.ResolveEffectiveDataPath(s.Path),
+            s.Enabled)).ToList();
+
+        var svc = new TokenLogIndexService(descriptors);
+        double refreshMs = svc.RefreshIncremental();
+        var summary = svc.GetSummary(TimeRange.AllTime, SourceCalculationMode.WslOnly, PricingConfig.CreateDefault(), refreshMs);
+
+        Console.WriteLine($"  Live WSL stats ({wslSources.Count} source): {summary.ActiveSessionCount} sessions, {summary.TotalCalls} calls, Total={TokenFormatter.FormatCompact(summary.TotalTokens)}, Cost={TokenFormatter.FormatCurrency(summary.EstimatedCostCny)}, Latency={refreshMs:0.0}ms");
+        Assert(summary.DataPathExists && summary.TotalCalls > 0, "Expected live WSL calls > 0");
+        Assert(summary.EstimatedCostCny > 0m, "Expected live WSL EstimatedCostCny > 0");
     }
 }

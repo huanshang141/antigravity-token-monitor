@@ -37,49 +37,18 @@ internal static class ScreenshotGenerator
 
     private static TokenSummary CreateDemoSummary()
     {
+        var pricing = PricingConfig.CreateDefault();
         var models = new List<ModelTokenSummary>
         {
-            new()
-            {
-                Model = "gemini-4-hydrogen-medium",
-                DisplayName = "hydrogen-medium",
-                CallCount = 84,
-                InputTokens = 1_190_000,
-                CacheReadTokens = 6_420_000,
-                OutputTokens = 148_200,
-                ShareOfTotal = 7_758_200.0 / 16_480_000.0
-            },
-            new()
-            {
-                Model = "gemini-4-neon-high",
-                DisplayName = "neon-high",
-                CallCount = 46,
-                InputTokens = 820_000,
-                CacheReadTokens = 4_610_000,
-                OutputTokens = 112_800,
-                ShareOfTotal = 5_542_800.0 / 16_480_000.0
-            },
-            new()
-            {
-                Model = "gemini-4-hydrogen-tiered-high",
-                DisplayName = "hydrogen-tiered-high",
-                CallCount = 38,
-                InputTokens = 430_000,
-                CacheReadTokens = 1_960_000,
-                OutputTokens = 49_000,
-                ShareOfTotal = 2_439_000.0 / 16_480_000.0
-            },
-            new()
-            {
-                Model = "gemini-4-flash-lite",
-                DisplayName = "flash-lite",
-                CallCount = 18,
-                InputTokens = 210_000,
-                CacheReadTokens = 510_000,
-                OutputTokens = 20_000,
-                ShareOfTotal = 740_000.0 / 16_480_000.0
-            }
+            CreateDemoModel("gemini-4-hydrogen-medium", "hydrogen-medium", 84, 1_190_000, 6_420_000, 148_200, 16_480_000.0, pricing),
+            CreateDemoModel("gemini-4-neon-high", "neon-high", 46, 820_000, 4_610_000, 112_800, 16_480_000.0, pricing),
+            CreateDemoModel("gemini-4-hydrogen-tiered-high", "hydrogen-tiered-high", 38, 430_000, 1_960_000, 49_000, 16_480_000.0, pricing),
+            CreateDemoModel("gemini-4-flash-lite", "flash-lite", 18, 210_000, 510_000, 20_000, 16_480_000.0, pricing)
         };
+
+        decimal totalUsd = models.Sum(m => m.EstimatedCostUsd);
+        decimal totalCny = models.Sum(m => m.EstimatedCostCny);
+        decimal savingsCny = models.Sum(m => m.CacheSavingsCny);
 
         return new TokenSummary
         {
@@ -92,8 +61,78 @@ internal static class ScreenshotGenerator
             CacheReadTokens = 13_500_000,
             OutputTokens = 330_000,
             Models = models,
-            ResolvedDataPath = @"C:\Users\Demo\.gemini\antigravity\brain",
-            DataPathExists = true
+            ResolvedDataPath = @"2 个数据源 (Win + WSL)",
+            DataPathExists = true,
+            SourceMode = SourceCalculationMode.Combined,
+            CurrencySymbol = pricing.CurrencySymbol,
+            UsdToCnyRate = pricing.UsdToCnyRate,
+            EstimatedCostUsd = totalUsd,
+            EstimatedCostCny = totalCny,
+            CacheSavingsCny = savingsCny,
+            ActiveSourceLabel = "叠加合并",
+            Sources =
+            [
+                new SourceTokenSummary
+                {
+                    SourceId = "windows",
+                    SourceName = "Windows 本机",
+                    Kind = DataSourceKind.Windows,
+                    ResolvedPath = @"C:\Users\Demo\.gemini\antigravity\brain",
+                    PathExists = true,
+                    ActiveSessionCount = 9,
+                    CallCount = 124,
+                    InputTokens = 1_850_000,
+                    CacheReadTokens = 9_600_000,
+                    OutputTokens = 220_000,
+                    EstimatedCostUsd = totalUsd * 0.68m,
+                    EstimatedCostCny = totalCny * 0.68m,
+                    CacheSavingsCny = savingsCny * 0.68m
+                },
+                new SourceTokenSummary
+                {
+                    SourceId = "wsl:Ubuntu-24.04:demo",
+                    SourceName = "WSL · Ubuntu-24.04",
+                    Kind = DataSourceKind.Wsl,
+                    ResolvedPath = @"\\wsl.localhost\Ubuntu-24.04\home\demo\.gemini\antigravity\brain",
+                    PathExists = true,
+                    ActiveSessionCount = 5,
+                    CallCount = 62,
+                    InputTokens = 800_000,
+                    CacheReadTokens = 3_900_000,
+                    OutputTokens = 110_000,
+                    EstimatedCostUsd = totalUsd * 0.32m,
+                    EstimatedCostCny = totalCny * 0.32m,
+                    CacheSavingsCny = savingsCny * 0.32m
+                }
+            ]
+        };
+    }
+
+    private static ModelTokenSummary CreateDemoModel(
+        string model,
+        string displayName,
+        int calls,
+        long input,
+        long cache,
+        long output,
+        double grandTotal,
+        PricingConfig pricing)
+    {
+        var cost = PricingService.CalculateCost(model, input, cache, output, pricing);
+        return new ModelTokenSummary
+        {
+            Model = model,
+            DisplayName = displayName,
+            CallCount = calls,
+            InputTokens = input,
+            CacheReadTokens = cache,
+            OutputTokens = output,
+            ShareOfTotal = (input + cache + output) / grandTotal,
+            EstimatedCostUsd = cost.TotalUsd,
+            EstimatedCostCny = cost.TotalCny,
+            CacheSavingsCny = cost.CacheSavingsCny,
+            MatchedPriceRule = cost.MatchedRuleName,
+            UsedFallbackPrice = cost.UsedFallback
         };
     }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using AntigravityTokenMonitor.Models;
 
 namespace AntigravityTokenMonitor.Helpers;
 
@@ -60,4 +61,42 @@ public static class TokenFormatter
 
         return model;
     }
+
+    public static string FormatCurrency(decimal amount, string symbol = "¥", bool compact = false)
+    {
+        if (amount <= 0m)
+            return $"{symbol}0.00";
+
+        if (amount < 0.001m)
+            return $"<{symbol}0.001";
+
+        if (amount < 0.01m)
+            return string.Create(CultureInfo.InvariantCulture, $"{symbol}{amount:0.000}");
+
+        if (compact && amount >= 10_000m)
+            return string.Create(CultureInfo.InvariantCulture, $"{symbol}{amount / 10_000m:0.00}万");
+
+        if (amount >= 1_000m)
+            return string.Create(CultureInfo.InvariantCulture, $"{symbol}{amount:N2}");
+
+        return string.Create(CultureInfo.InvariantCulture, $"{symbol}{amount:0.00}");
+    }
+
+    public static string FormatUsd(decimal amount) => FormatCurrency(amount, "$", compact: false);
+
+    public static string ShortSourceBadge(DataSourceKind kind, string? sourceName = null) => kind switch
+    {
+        DataSourceKind.Windows => "Win",
+        DataSourceKind.Wsl => "WSL",
+        _ => string.IsNullOrWhiteSpace(sourceName) ? "自定义" : sourceName
+    };
+
+    public static string SourceModeDisplayName(SourceCalculationMode mode) => mode switch
+    {
+        SourceCalculationMode.Combined => "叠加合并",
+        SourceCalculationMode.SplitBySource => "分开统计",
+        SourceCalculationMode.WindowsOnly => "仅 Windows",
+        SourceCalculationMode.WslOnly => "仅 WSL",
+        _ => "叠加合并"
+    };
 }

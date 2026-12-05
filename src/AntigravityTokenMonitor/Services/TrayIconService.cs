@@ -40,8 +40,9 @@ public sealed class TrayIconService : IDisposable
 
     public void UpdateSummary(TokenSummary summary)
     {
+        string sym = string.IsNullOrWhiteSpace(summary.CurrencySymbol) ? "¥" : summary.CurrencySymbol;
         string text = summary.DataPathExists
-            ? $"Antigravity 5h: {TokenFormatter.FormatCompact(summary.TotalTokens)} | 命中 {TokenFormatter.FormatHitRate(summary.WeightedCacheHitRate, summary.TotalCalls)}"
+            ? $"Antigravity 5h: {TokenFormatter.FormatCompact(summary.TotalTokens)} | {TokenFormatter.FormatCurrency(summary.EstimatedCostCny, sym)} | {TokenFormatter.FormatHitRate(summary.WeightedCacheHitRate, summary.TotalCalls, compact: true)}"
             : "Antigravity Token 监控 (未找到数据目录)";
 
         _notifyIcon.Text = text.Length > 63 ? text[..63] : text;

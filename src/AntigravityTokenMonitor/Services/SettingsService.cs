@@ -57,15 +57,56 @@ public sealed class SettingsService
             return expanded;
         }
 
-        // If user selected ".gemini\antigravity" instead of ".gemini\antigravity\brain", auto-resolve to brain.
-        if (Directory.Exists(fullPath))
+        // If user selected ".gemini\antigravity" or ".gemini", auto-resolve to brain.
+        if (Directory.Exists(fullPath) && !HasDirectTranscriptLogs(fullPath))
         {
             string candidateBrain = Path.Combine(fullPath, "brain");
-            if (Directory.Exists(candidateBrain) && !HasDirectTranscriptLogs(fullPath))
+            if (Directory.Exists(candidateBrain))
                 return candidateBrain;
+
+            string candidateGeminiBrain = Path.Combine(fullPath, "antigravity", "brain");
+            if (Directory.Exists(candidateGeminiBrain))
+                return candidateGeminiBrain;
         }
 
         return fullPath;
+    }
+
+    public static IReadOnlyList<TokenSourceDescriptor> BuildSourceDescriptors(AppSettings settings)
+    {
+        var result = new List<TokenSourceDescriptor>();
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string winPath = ResolveEffectiveDataPath(settings.CustomDataPath);
+        seenPaths.Add(winPath);
+        result.Add(new TokenSourceDescriptor(
+            Id: "windows",
+            Name: "Windows 本机",
+            Kind: DataSourceKind.Windows,
+            ResolvedPath: winPath,
+            Enabled: settings.WindowsSourceEnabled));
+
+        foreach (var extra in settings.ExtraSources)
+        {
+            if (string.IsNullOrWhiteSpace(extra.Path))
+                continue;
+
+            string resolved = ResolveEffectiveDataPath(extra.Path);
+            if (!seenPaths.Add(resolved))
+                continue;
+
+            string id = string.IsNullOrWhiteSpace(extra.Id) ? resolved : extra.Id;
+            string name = string.IsNullOrWhiteSpace(extra.Name) ? resolved : extra.Name;
+
+            result.Add(new TokenSourceDescriptor(
+                Id: id,
+                Name: name,
+                Kind: extra.Kind,
+                ResolvedPath: resolved,
+                Enabled: extra.Enabled));
+        }
+
+        return result;
     }
 
     private static bool HasDirectTranscriptLogs(string dir)

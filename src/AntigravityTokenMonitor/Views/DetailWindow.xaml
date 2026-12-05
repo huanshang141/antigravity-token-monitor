@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="Antigravity Token Monitor"
-        Width="860"
-        Height="600"
-        MinWidth="700"
-        MinHeight="500"
+        Width="1000"
+        Height="640"
+        MinWidth="820"
+        MinHeight="520"
         WindowStyle="SingleBorderWindow"
         ResizeMode="CanResize"
         Background="{DynamicResource BgWindowBrush}"
@@ -328,21 +328,28 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource FlatToolbarButton}" Click="ChangePath_Click">
+                    <ComboBox x:Name="SourceModeCombo"
+                              Style="{StaticResource FlatThemeComboBox}"
+                              MinWidth="106"
+                              Margin="0,0,8,0"
+                              ToolTip="切换多数据源统计方式"
+                              SelectionChanged="SourceModeCombo_SelectionChanged" />
+                    <Button Style="{StaticResource FlatToolbarButton}" Click="OpenDataSources_Click" ToolTip="配置 Windows / WSL 数据源">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M1,2.5 C1,1.9 1.4,1.5 2,1.5 L5.2,1.5 L6.5,3 L12,3 C12.6,3 13,3.4 13,4 L13,10.5 C13,11.1 12.6,11.5 12,11.5 L2,11.5 C1.4,11.5 1,11.1 1,10.5 Z"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center" />
-                            <TextBlock Text="更改目录" VerticalAlignment="Center" />
+                            <TextBlock Text="数据源" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Border Width="1" Height="14" Background="{DynamicResource DividerBrush}" Margin="2,0" />
-                    <Button Style="{StaticResource FlatToolbarButton}" Click="ResetDefaultPath_Click">
+                    <Button Style="{StaticResource FlatToolbarButton}" Click="OpenPricingConfig_Click" ToolTip="配置模型 API 刊例价与汇率">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M7,1 A6,6 0 1,0 13,7 L11.5,7 A4.5,4.5 0 1,1 7,2.5 L7,4.5 L10.5,2 L7,-0.5 Z"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                            <Path Data="M7,1 L7,13 M4,3.5 C4,2.4 5.3,1.8 7,1.8 C8.7,1.8 10,2.5 10,3.6 C10,4.8 8.7,5.4 7,5.7 C5.3,6 4,6.7 4,7.9 C4,9.1 5.3,9.8 7,9.8 C8.7,9.8 10,9.1 10,8"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center" />
-                            <TextBlock Text="恢复默认" VerticalAlignment="Center" />
+                            <TextBlock Text="API 定价" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Border Width="1" Height="14" Background="{DynamicResource DividerBrush}" Margin="2,0" />
@@ -376,12 +383,15 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="3" />
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0" Margin="0,14,0,14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="1" />
+                        <ColumnDefinition Width="1.15*" />
                         <ColumnDefinition Width="1" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="1" />
@@ -406,8 +416,24 @@
 
                     <Border Grid.Column="1" Background="{DynamicResource DividerBrush}" Margin="0,4" />
 
+                    <!-- Equivalent API Cost -->
+                    <StackPanel Grid.Column="2" Margin="18,0" Cursor="Hand" MouseLeftButtonUp="KpiCostCard_MouseLeftButtonUp" ToolTip="点击修改 API 刊例价与汇率">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="CostChipBg" Width="18" Height="18" CornerRadius="4" Background="{DynamicResource AccentSubtleBrush}" Margin="0,0,6,0">
+                                <Path Data="M7,1 L7,13 M4,3.5 C4,2.4 5.3,1.8 7,1.8 C8.7,1.8 10,2.5 10,3.6 C10,4.8 8.7,5.4 7,5.7 C5.3,6 4,6.7 4,7.9 C4,9.1 5.3,9.8 7,9.8 C8.7,9.8 10,9.1 10,8"
+                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Width="10" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="等价 API 费用" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="KpiCostText" Text="¥0.00" FontFamily="Consolas, Segoe UI" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,5,0,2" />
+                        <TextBlock x:Name="KpiCostSubText" Text="≈ $0.00 · 缓存省 ¥0.00" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Consolas, Segoe UI" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <Border Grid.Column="3" Background="{DynamicResource DividerBrush}" Margin="0,4" />
+
                     <!-- Uncached Input -->
-                    <StackPanel Grid.Column="2" Margin="18,0">
+                    <StackPanel Grid.Column="4" Margin="18,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border x:Name="InputChipBg" Width="18" Height="18" CornerRadius="4" Background="#1E2A45" Margin="0,0,6,0">
                                 <Path Data="M7,1 L7,10 M3.5,6.5 L7,10 L10.5,6.5"
@@ -420,10 +446,10 @@
                         <TextBlock x:Name="KpiInputSubText" Text="占比 19.0%" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
                     </StackPanel>
 
-                    <Border Grid.Column="3" Background="{DynamicResource DividerBrush}" Margin="0,4" />
+                    <Border Grid.Column="5" Background="{DynamicResource DividerBrush}" Margin="0,4" />
 
                     <!-- Cache Read -->
-                    <StackPanel Grid.Column="4" Margin="18,0">
+                    <StackPanel Grid.Column="6" Margin="18,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border x:Name="CacheChipBg" Width="18" Height="18" CornerRadius="4" Background="#163028" Margin="0,0,6,0">
                                 <Path Data="M7.5,1 L2.5,8 L6.5,8 L5.5,13 L11.5,6 L7.5,6 Z"
@@ -436,10 +462,10 @@
                         <TextBlock x:Name="KpiCacheSubText" Text="加权命中率 80.7%" Foreground="{DynamicResource CacheBrush}" FontSize="11" />
                     </StackPanel>
 
-                    <Border Grid.Column="5" Background="{DynamicResource DividerBrush}" Margin="0,4" />
+                    <Border Grid.Column="7" Background="{DynamicResource DividerBrush}" Margin="0,4" />
 
                     <!-- Output -->
-                    <StackPanel Grid.Column="6" Margin="18,0">
+                    <StackPanel Grid.Column="8" Margin="18,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border x:Name="OutputChipBg" Width="18" Height="18" CornerRadius="4" Background="#332818" Margin="0,0,6,0">
                                 <Path Data="M7,11 L7,2 M3.5,5.5 L7,2 L10.5,5.5"
@@ -453,8 +479,43 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- Per-Source Breakdown Strip -->
+                <Border x:Name="SourceBreakdownBar"
+                        Grid.Row="1"
+                        Visibility="Collapsed"
+                        Background="{DynamicResource BgElevatedBrush}"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="18,7">
+                    <ItemsControl x:Name="SourceBreakdownControl">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource BgSurfaceBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="9,4"
+                                        Margin="0,0,8,0"
+                                        ToolTip="{Binding ToolTipText}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6" Height="6" Fill="{Binding StatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SourceName}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding StatsText}" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Consolas, Segoe UI" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding CostText}" Foreground="{DynamicResource AccentBrush}" FontFamily="Consolas, Segoe UI" FontSize="11" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
                 <!-- Full-width 3px Stacked Composition Bar -->
-                <Grid Grid.Row="1" Background="{DynamicResource BgElevatedBrush}">
+                <Grid Grid.Row="2" Background="{DynamicResource BgElevatedBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition x:Name="BarCacheCol" Width="79*" />
                         <ColumnDefinition x:Name="BarInputCol" Width="19*" />
@@ -483,12 +544,13 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2.2*" />
-                        <ColumnDefinition Width="0.65*" />
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="0.55*" />
+                        <ColumnDefinition Width="0.95*" />
+                        <ColumnDefinition Width="0.95*" />
+                        <ColumnDefinition Width="0.8*" />
+                        <ColumnDefinition Width="0.85*" />
                         <ColumnDefinition Width="1.0*" />
-                        <ColumnDefinition Width="1.25*" />
+                        <ColumnDefinition Width="1.15*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="模型" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" />
                     <TextBlock Grid.Column="1" Text="调用" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
@@ -496,7 +558,8 @@
                     <TextBlock Grid.Column="3" Text="缓存输入" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="4" Text="输出" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="5" Text="总消耗" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="6" Text="缓存命中率" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="6" Text="等价费用" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="7" Text="缓存命中率" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
                 </Grid>
             </Border>
 
@@ -518,15 +581,24 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="2.2*" />
-                                            <ColumnDefinition Width="0.65*" />
-                                            <ColumnDefinition Width="1.1*" />
-                                            <ColumnDefinition Width="1.1*" />
-                                            <ColumnDefinition Width="0.9*" />
+                                            <ColumnDefinition Width="0.55*" />
+                                            <ColumnDefinition Width="0.95*" />
+                                            <ColumnDefinition Width="0.95*" />
+                                            <ColumnDefinition Width="0.8*" />
+                                            <ColumnDefinition Width="0.85*" />
                                             <ColumnDefinition Width="1.0*" />
-                                            <ColumnDefinition Width="1.25*" />
+                                            <ColumnDefinition Width="1.15*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Ellipse Width="6" Height="6" Fill="{Binding ModelDotBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <Border Visibility="{Binding SourceBadgeVisibility}"
+                                                    Background="{Binding SourceBadgeBg}"
+                                                    CornerRadius="3"
+                                                    Padding="5,1"
+                                                    Margin="0,0,7,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SourceBadgeText}" Foreground="{Binding SourceBadgeFg}" FontSize="10" FontWeight="SemiBold" />
+                                            </Border>
                                             <TextBlock Text="{Binding Model}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip="{Binding Model}" VerticalAlignment="Center" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="1" Text="{Binding CallCount}" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Consolas, Segoe UI" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
@@ -534,7 +606,8 @@
                                         <TextBlock Grid.Column="3" Text="{Binding CacheText}" Foreground="{DynamicResource CacheBrush}" FontFamily="Consolas, Segoe UI" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="4" Text="{Binding OutputText}" Foreground="{DynamicResource OutputBrush}" FontFamily="Consolas, Segoe UI" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="5" Text="{Binding TotalText}" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="Consolas, Segoe UI" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Grid.Column="6" Text="{Binding CostText}" ToolTip="{Binding CostToolTip}" Foreground="{DynamicResource AccentBrush}" FontFamily="Consolas, Segoe UI" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="7" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <Border Width="44" Height="4" CornerRadius="2" Background="{DynamicResource BgElevatedBrush}" Margin="0,0,8,0" ClipToBounds="True" VerticalAlignment="Center">
                                                 <Border HorizontalAlignment="Left" Width="{Binding HitBarWidth}" CornerRadius="2" Background="{Binding HitRateBrush}" />
                                             </Border>

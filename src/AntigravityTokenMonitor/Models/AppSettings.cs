@@ -11,4 +11,8 @@ public sealed class AppSettings
     public bool Topmost { get; set; } = true;
     public int AutoRefreshSeconds { get; set; } = 60;
     public ThemeId Theme { get; set; } = ThemeId.ObsidianGraphite;
+    public bool WindowsSourceEnabled { get; set; } = true;
+    public List<TokenSourceConfig> ExtraSources { get; set; } = [];
+    public SourceCalculationMode SourceMode { get; set; } = SourceCalculationMode.Combined;
+    public bool WslInitialDiscoveryDone { get; set; } = false;
 }

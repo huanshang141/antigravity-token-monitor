@@ -45,11 +45,13 @@ public partial class HoverCardWindow : Window
         {
             HitRateText.Text = "未找到目录";
             HitRateText.Foreground = ThemeService.Freeze(theme.Output);
+            CostBadge.Visibility = Visibility.Collapsed;
+            SourceSummaryStrip.Visibility = Visibility.Collapsed;
             CacheValueText.Text = "--";
             InputValueText.Text = "--";
             OutputValueText.Text = "--";
             SetBarProportions(0, 0, 0);
-            EmptyStateText.Text = $"未找到数据目录：\n{summary.ResolvedDataPath}\n点击悬浮条或卡片可配置路径。";
+            EmptyStateText.Text = $"未找到数据目录：\n{summary.ResolvedDataPath}\n点击悬浮条或卡片可配置数据源。";
             EmptyStateText.Foreground = ThemeService.Freeze(theme.Output);
             EmptyStateText.Visibility = Visibility.Visible;
             ModelListControl.ItemsSource = null;
@@ -57,6 +59,10 @@ public partial class HoverCardWindow : Window
             FooterStatsText.Text = $"差量刷新: {summary.RefreshElapsedMs:0.0} ms";
             return;
         }
+
+        string sym = string.IsNullOrWhiteSpace(summary.CurrencySymbol) ? "¥" : summary.CurrencySymbol;
+        CostBadge.Visibility = Visibility.Visible;
+        CostBadgeText.Text = $"≈ {TokenFormatter.FormatCurrency(summary.EstimatedCostCny, sym)}";
 
         HitRateText.Text = $"命中率 {TokenFormatter.FormatHitRate(summary.WeightedCacheHitRate, summary.TotalCalls)}";
         HitRateText.Foreground = GetHitRateBrush(theme, summary.WeightedCacheHitRate, summary.TotalCalls);
@@ -66,6 +72,19 @@ public partial class HoverCardWindow : Window
         OutputValueText.Text = TokenFormatter.FormatCompact(summary.OutputTokens);
 
         SetBarProportions(summary.CacheShare, summary.UncachedInputShare, summary.OutputShare);
+
+        if (summary.Sources.Count > 1)
+        {
+            SourceSummaryText.Text = string.Join("  ·  ", summary.Sources.Select(s =>
+                s.PathExists
+                    ? $"{TokenFormatter.ShortSourceBadge(s.Kind, s.SourceName)} {TokenFormatter.FormatCompact(s.TotalTokens)} ({TokenFormatter.FormatCurrency(s.EstimatedCostCny, sym)})"
+                    : $"{TokenFormatter.ShortSourceBadge(s.Kind, s.SourceName)} 离线"));
+            SourceSummaryStrip.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            SourceSummaryStrip.Visibility = Visibility.Collapsed;
+        }
 
         if (summary.TotalCalls == 0)
         {
@@ -78,7 +97,7 @@ public partial class HoverCardWindow : Window
         else
         {
             EmptyStateText.Visibility = Visibility.Collapsed;
-            const double maxBarWidth = 280.0;
+            const double maxBarWidth = 300.0;
             const int maxRows = 5;
 
             var rows = new List<HoverModelRow>(Math.Min(maxRows, summary.Models.Count));
@@ -86,10 +105,13 @@ public partial class HoverCardWindow : Window
             {
                 var m = summary.Models[i];
                 string hitText = TokenFormatter.FormatHitRate(m.CacheHitRate, m.CallCount, compact: true);
+                string srcPrefix = summary.SourceMode == SourceCalculationMode.SplitBySource && m.SourceKind.HasValue
+                    ? $"[{TokenFormatter.ShortSourceBadge(m.SourceKind.Value, m.SourceName)}] "
+                    : string.Empty;
                 rows.Add(new HoverModelRow
                 {
-                    DisplayName = m.DisplayName,
-                    RightLabel = $"{TokenFormatter.FormatCompact(m.TotalTokens)} ({hitText})",
+                    DisplayName = $"{srcPrefix}{m.DisplayName}",
+                    RightLabel = $"{TokenFormatter.FormatCompact(m.TotalTokens)} · {TokenFormatter.FormatCurrency(m.EstimatedCostCny, sym)} ({hitText})",
                     BarWidth = Math.Max(4.0, Math.Round(m.ShareOfTotal * maxBarWidth, 1)),
                     BarBrush = ThemeService.Freeze(theme.ModelSeries[i % theme.ModelSeries.Length])
                 });
@@ -108,7 +130,8 @@ public partial class HoverCardWindow : Window
             }
         }
 
-        FooterStatsText.Text = $"刷新: {summary.RefreshElapsedMs:0.0} ms · {summary.TotalCalls} 调用 · {summary.ActiveSessionCount} 会话";
+        string modeTag = string.IsNullOrWhiteSpace(summary.ActiveSourceLabel) ? string.Empty : $" · {summary.ActiveSourceLabel}";
+        FooterStatsText.Text = $"刷新: {summary.RefreshElapsedMs:0.0} ms · {summary.TotalCalls} 调用{modeTag}";
     }
 
     private void SetBarProportions(double cacheShare, double inputShare, double outputShare)
